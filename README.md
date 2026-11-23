@@ -20,6 +20,8 @@ For a bounded single-case model check after approval, run `.venv\Scripts\python 
 
 The provisional default is `gemini-3.1-flash-lite`. The latest completed 20-case development run scored 17/20, but an unsupported reversal claim was blocked by validation. Model approval and v0.1 remain on hold pending mitigation and a clean retest. A failed investigation returns a `partial_summary` with no diagnosis and manual escalation.
 
+A later targeted duplicate-request probe passed, but the following 20-case retest stopped after three provider errors in six attempts. Check `docs/PROGRESS.md` for the current gate status before running more live calls.
+
 ## First learning exercise
 
 Read `UPI-001`: a debit is posted, but the switch timed out and the beneficiary result is absent. Run `test_first_case_preserves_ambiguity_and_money`; then change the switch evidence to an authoritative beneficiary credit and compare the diagnosis. A timeout says only that the response was not received. It does not prove failure or authorize a retry or refund.

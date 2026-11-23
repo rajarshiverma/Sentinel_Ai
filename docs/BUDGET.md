@@ -10,5 +10,6 @@
 | 2026-11-22 | Focused `LED-001` probe: 168 input / 61 output tokens recorded | $0.000134 paid-rate equivalent | Unknown until AI Studio usage check |
 | 2026-11-22 | Revised 20-case 3.1 Flash-Lite run: 3,469 input / 1,159 output tokens recorded | $0.002606 paid-rate equivalent; cap $0.05 | Unknown until AI Studio usage check |
 | 2026-11-23 | Two targeted Gemini probes after prompt change: both `UNAVAILABLE`, no usage metadata | No recorded token estimate | Unknown until AI Studio usage check |
+| 2026-11-24 | Targeted `DUP-001` success, `DR-001` `UNAVAILABLE`, and capped retest stopped at 6/20; 957 input / 250 output tokens recorded across successes | $0.000614 paid-rate equivalent from recorded usage | Unknown until AI Studio usage check |
 
 Envelope: INR 5,000 initial, INR 10,000 ceiling. No account setup, prepayment, or cloud resource was performed here. The three recorded development experiments above total about $0.005375 at the published paid text rates; this is an estimate, not an account charge or INR conversion. Earlier failed attempts and model probes are excluded from that total. Verify the project's tier, usage, and actual billing in AI Studio.

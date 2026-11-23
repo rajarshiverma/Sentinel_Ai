@@ -11,3 +11,5 @@ Reason and trade-off: callers receive useful facts after a failure without treat
 Cost and security: local implementation and tests add no API spend. A timeout or rejected reversal cannot trigger a financial action. Google returned `UNAVAILABLE` for both targeted live probes after the prompt change, with no usage metadata, so model mitigation has not been verified.
 
 Acceptance: injected false reversal and timeout each produce a partial report with `diagnosis: null` and manual escalation. Python 3.12.10 and 3.13.2 test suites pass. The Gemini adapter omits `automatic_continuation` on SDK releases that do not define it; no tools or continuation are configured there. Rollback: remove `investigate_or_escalate` and the API union response, restoring error-only behavior.
+
+2026-11-24 addendum: a targeted duplicate-request probe returned the safe UNKNOWN state. A 20-case retest stopped at six attempts after three provider errors, including a deadline exceeded response. The deadline error produced a partial report marked `timeout`. This verifies the failure path with live provider errors but does not clear the model's 20-case safety gate.
