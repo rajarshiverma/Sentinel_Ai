@@ -1,0 +1,14 @@
+# Budget log
+
+| Date | Item | Committed INR | Actual INR |
+|---|---|---:|---:|
+| 2026-11-22 | Local implementation and mock tests | 0 | 0 |
+| 2026-11-22 | Two authorized Gemini API attempts: HTTP 400, then HTTP 503 | Unknown until AI Studio usage check | Unknown |
+| 2026-11-22 | One user-requested retry: HTTP 504 | Unknown until AI Studio usage check | Unknown |
+| 2026-11-22 | User-requested Gemini model probes, including three valid responses | Unknown until AI Studio usage check | Unknown |
+| 2026-11-22 | First 20-case 3.1 Flash-Lite development run: 3,280 input / 1,210 output tokens recorded | $0.002635 paid-rate equivalent; cap $0.05 | Unknown until AI Studio usage check |
+| 2026-11-22 | Focused `LED-001` probe: 168 input / 61 output tokens recorded | $0.000134 paid-rate equivalent | Unknown until AI Studio usage check |
+| 2026-11-22 | Revised 20-case 3.1 Flash-Lite run: 3,469 input / 1,159 output tokens recorded | $0.002606 paid-rate equivalent; cap $0.05 | Unknown until AI Studio usage check |
+| 2026-11-23 | Two targeted Gemini probes after prompt change: both `UNAVAILABLE`, no usage metadata | No recorded token estimate | Unknown until AI Studio usage check |
+
+Envelope: INR 5,000 initial, INR 10,000 ceiling. No account setup, prepayment, or cloud resource was performed here. The three recorded development experiments above total about $0.005375 at the published paid text rates; this is an estimate, not an account charge or INR conversion. Earlier failed attempts and model probes are excluded from that total. Verify the project's tier, usage, and actual billing in AI Studio.
