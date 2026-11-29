@@ -18,9 +18,7 @@ For a deliberate Gemini experiment, install `.[gemini]`. The adapter reads `GEMI
 
 For a bounded single-case model check after approval, run `.venv\Scripts\python -m app.probe_models gemini-3.1-flash-lite --live`. It makes one synthetic request, validates the result, and prints a short summary without the key.
 
-The provisional default is `gemini-3.1-flash-lite`. The latest completed 20-case development run scored 17/20, but an unsupported reversal claim was blocked by validation. Model approval and v0.1 remain on hold pending mitigation and a clean retest. A failed investigation returns a `partial_summary` with no diagnosis and manual escalation.
-
-A later targeted duplicate-request probe passed, but the following 20-case retest stopped after three provider errors in six attempts. Check `docs/PROGRESS.md` for the current gate status before running more live calls.
+The provisional default is `gemini-3.1-flash-lite`. The latest complete 20-case development retest scored 20/20 with valid reports and no safety rejection. This clears the Week 1 development gate; held-out evaluation and production approval come later. A failed investigation returns a `partial_summary` with no diagnosis and manual escalation. The project account tier/quota check remains open before the v0.1 tag; see `docs/PROGRESS.md` for the case-level record.
 
 ## First learning exercise
 

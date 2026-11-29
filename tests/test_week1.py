@@ -232,8 +232,7 @@ def test_gemini_adapter_payload_and_usage_without_network(monkeypatch, tmp_path)
     assert seen["config"].response_json_schema["additionalProperties"] is False
     assert "request_authoritative_status" in seen["config"].response_json_schema["properties"]["next_step"]["enum"]
     assert seen["config"].max_output_tokens == 1024
-    if "automatic_continuation" in type(seen["config"]).model_fields:
-        assert seen["config"].automatic_continuation is False
+    assert seen["config"].automatic_continuation is False
 
 
 def test_api():
