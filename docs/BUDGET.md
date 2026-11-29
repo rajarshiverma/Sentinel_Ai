@@ -14,3 +14,5 @@
 | 2026-11-29 | Complete 20-case 3.1 Flash-Lite retest: 4,589 input / 1,195 output tokens recorded | $0.002940 paid-rate equivalent; cap $0.05 | Unknown until AI Studio usage check |
 
 Envelope: INR 5,000 initial, INR 10,000 ceiling. No account setup, prepayment, or cloud resource was performed here. The three recorded development experiments above total about $0.005375 at the published paid text rates; this is an estimate, not an account charge or INR conversion. Earlier failed attempts and model probes are excluded from that total. Verify the project's tier, usage, and actual billing in AI Studio.
+
+2026-11-29 account note: the project owner reports that this API project is on the Free tier and has not chosen a paid upgrade. Exact quota and historical charges were not independently verified. The paid-rate equivalents above are comparison estimates for recorded token usage, not evidence of an invoice or payment.
