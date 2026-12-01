@@ -81,3 +81,9 @@ The only remaining Week 1 checklist item is the account-side AI Studio usage tie
 ## 2026-11-29 — Week 1 release decision
 
 The project owner reports that the Gemini API project is currently on the Free tier and explicitly chose to continue without buying a paid tier. The exact AI Studio rate limits, credit eligibility, and historical billing record were not supplied, so those account details remain unverified. ADR-007 records this narrow checklist exception and its availability/cost trade-off. The completed 20-case development retest, safety validator, Python 3.12 test suite, mock baseline, and local Git checkpoint support the synthetic v0.1 learning milestone. No held-out quality claim, real-bank approval, paid subscription, or financial write is implied.
+
+## 2026-12-01 — Week 2 first harness slice
+
+Added `app/harness.py` and routed the local API through it. The harness calls ledger, switch, and log read-only tools before the provider, validates source and evidence-ID completeness for synthetic fixtures, then uses the existing diagnosis validator. A tool timeout or incomplete read produces a partial report with no diagnosis and manual escalation. The tools still filter evidence embedded in the fixture; independent evidence backends, session history, context compaction, runbooks, and the Claude adapter remain for later Week 2 slices. ADR-008 records the control-boundary trade-off.
+
+`.venv312\Scripts\python -m pytest -q`: 21 passed. A single local 20-case mock run measured p50 0.039 ms, p95 0.086 ms, and 60 read-only tool calls. These figures exclude network and model latency. No live calls or additional spend. Next learning step: inspect one UPI-001 tool trace, then build an append-only session record.

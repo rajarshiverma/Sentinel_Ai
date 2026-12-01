@@ -12,7 +12,7 @@ python -m venv .venv
 .venv\Scripts\python -m uvicorn app.api:app --reload
 ```
 
-Open `http://127.0.0.1:8000/incidents/UPI-001/report`. The default provider is deterministic and offline. Ground truth remains in scenario files and is never sent to a model. The 20-case score checks wiring only; it does not establish model quality.
+Open `http://127.0.0.1:8000/incidents/UPI-001/report`. The API now uses the Week 2 harness to call three read-only fixture tools before the deterministic offline provider. Ground truth remains in scenario files and is never sent to a model. The mock score checks wiring only; it does not establish model quality.
 
 For a deliberate Gemini experiment, install `.[gemini]`. The adapter reads `GEMINI_API_KEY` and `GEMINI_MODEL` from `.env` or your shell. It reads `SENTINEL_ALLOW_LIVE=1` only from the shell, so a key file alone cannot start a live call. The evaluation runner limits calls, wall time, and estimated paid usage; the provider itself does not know the account tier or enforce account spending. Check billing and quota in AI Studio. Never commit keys or real data.
 
