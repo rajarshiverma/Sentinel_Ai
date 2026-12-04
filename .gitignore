@@ -7,3 +7,4 @@ __pycache__/
 .python/
 .uv-cache/
 .venv312/
+demo.py
