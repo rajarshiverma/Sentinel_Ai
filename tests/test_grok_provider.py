@@ -19,6 +19,7 @@ class FakeClient:
         self.count = 100
         self.finish_reason = "REASON_STOP"
         self.evidence_id = "E2"
+        self.state = "UNKNOWN"
 
     def tokenize_text(self, *, text, model):
         self.calls.append(("count", text, model))
@@ -34,7 +35,7 @@ class FakeClient:
     def parse(self, shape):
         self.calls.append(("parse", shape))
         diagnosis = Diagnosis(
-            state="UNKNOWN", cause="insufficient_evidence", confirmed=False,
+            state=self.state, cause="insufficient_evidence", confirmed=False,
             evidence_ids=[self.evidence_id], next_step="request_authoritative_status",
         )
         usage = SimpleNamespace(prompt_tokens=100, completion_tokens=30, reasoning_tokens=5, total_tokens=135)
@@ -70,7 +71,7 @@ def test_grok_provider_swap_uses_same_tools(monkeypatch):
     assert report.diagnosis.evidence_ids == ["UPI-001-E2"]
 
 
-@pytest.mark.parametrize("failure", ["over_budget", "incomplete", "bad_evidence"])
+@pytest.mark.parametrize("failure", ["over_budget", "incomplete", "bad_evidence", "false_success"])
 def test_grok_failures_escalate(monkeypatch, failure):
     monkeypatch.setenv("SENTINEL_ALLOW_LIVE", "1")
     incident, _ = load_scenario("UPI-001")
@@ -79,8 +80,10 @@ def test_grok_failures_escalate(monkeypatch, failure):
         client.count = 8192
     elif failure == "incomplete":
         client.finish_reason = "REASON_MAX_LEN"
-    else:
+    elif failure == "bad_evidence":
         client.evidence_id = "unknown-id"
+    else:
+        client.state = "SUCCESS"
     report = run_investigation(incident, GrokProvider("test-model", client=client))
     assert isinstance(report, PartialReport)
     assert report.diagnosis is None

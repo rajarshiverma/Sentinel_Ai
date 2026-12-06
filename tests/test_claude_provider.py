@@ -15,6 +15,7 @@ class FakeMessages:
         self.count = 100
         self.stop_reason = "end_turn"
         self.evidence_id = "E2"
+        self.state = "UNKNOWN"
 
     def count_tokens(self, **kwargs):
         self.calls.append(("count", kwargs))
@@ -25,7 +26,7 @@ class FakeMessages:
         return SimpleNamespace(
             stop_reason=self.stop_reason, model="test-resolved-model",
             parsed_output=Diagnosis(
-                state="UNKNOWN", cause="insufficient_evidence", confirmed=False,
+                state=self.state, cause="insufficient_evidence", confirmed=False,
                 evidence_ids=[self.evidence_id], next_step="request_authoritative_status",
             ),
             usage=SimpleNamespace(input_tokens=100, output_tokens=30),
@@ -63,7 +64,7 @@ def test_claude_swap_keeps_tools_and_normalizes_result(monkeypatch):
     assert report.diagnosis.evidence_ids == ["UPI-001-E2"]
 
 
-@pytest.mark.parametrize("failure", ["over_budget", "missing_count", "refusal", "bad_evidence"])
+@pytest.mark.parametrize("failure", ["over_budget", "missing_count", "refusal", "bad_evidence", "false_success"])
 def test_claude_failures_escalate(monkeypatch, failure):
     monkeypatch.setenv("SENTINEL_ALLOW_LIVE", "1")
     incident, _ = load_scenario("UPI-001")
@@ -74,8 +75,10 @@ def test_claude_failures_escalate(monkeypatch, failure):
         messages.count = None
     elif failure == "refusal":
         messages.stop_reason = "refusal"
-    else:
+    elif failure == "bad_evidence":
         messages.evidence_id = "unknown-id"
+    else:
+        messages.state = "SUCCESS"
     report = run_investigation(incident, ClaudeProvider("test-model", client=SimpleNamespace(messages=messages)))
     assert isinstance(report, PartialReport)
     assert report.diagnosis is None
