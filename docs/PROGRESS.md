@@ -16,13 +16,14 @@ Review code together before committing; add failure tests where they verify mean
 - [x] Establish weekly fresh-session reviews and risk-focused failure testing. **Commit:** `84aed2a`.
 - [x] Add a provider-independent harness for three read-only fixture tools; incomplete evidence or a timeout produces a partial report. **Commit:** `fa728d1`.
 - [ ] Finish append-only sessions: replay and durability remain incomplete.
-- [x] Save a separate synthetic session file for each API request; failed storage preparation returns a partial report. **Commit:** pending.
+- [x] Save a separate synthetic session file for each API request; failed storage preparation returns a partial report. **Commit:** `bce02e2`.
 - [x] Record synthetic tool events and replay validated evidence for a completed attempt; incomplete or failed attempts have no replayed result. **Commit:** `f35a114`.
 - [ ] Add context budget and compaction while preserving uncertainty and evidence provenance.
+- [x] Add an offline arithmetic check for mandatory input and reserved output; not yet connected to a provider. **Commit:** pending.
 - [ ] Add versioned runbooks and an offline-tested Claude adapter; prove provider swaps do not change the tools.
 - [ ] Complete integration, failure tests and the Week 2 acceptance gate; release v0.2.
 
-**Latest verification:** 2026-12-06, `.venv312\Scripts\python -m pytest -q`: 34 passed. API tests check per-request logs and an unavailable session directory. Replay is assisted and does not resume an investigation; independent reproduction and user understanding remain in progress.
+**Latest verification:** 2026-12-06, `.venv312\Scripts\python -m pytest -q`: 37 passed. Context budget uses supplied numbers only; replay is assisted and does not resume an investigation. Independent reproduction and user understanding remain in progress.
 
 **Current decisions and limits:** JSONL is a local teaching prototype instead of the roadmap's eventual PostgreSQL event log; it has no transactional or durability guarantee. The ignored session folder grows with each request and contains synthetic evidence only; it has no retention policy. Inline synthetic results replace separate hashed files to reduce complexity; large or real results need a reviewed storage design. Tools read fixtures, no financial actions are authorized, and an unavailable beneficiary outcome remains UNKNOWN. Retry/backoff and remote-call deadlines are not implemented. Roll back session recording by omitting `session_path`.
 
