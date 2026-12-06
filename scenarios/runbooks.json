@@ -1,0 +1,19 @@
+[
+  {
+    "id": "upi-timeout",
+    "version": "1",
+    "steps": [
+      "Check ledger and switch evidence.",
+      "If the beneficiary outcome is unavailable, keep the payment state UNKNOWN and request authoritative status."
+    ]
+  },
+  {
+    "id": "upi-timeout",
+    "version": "2",
+    "steps": [
+      "Check ledger and switch evidence and record their source and time.",
+      "If the beneficiary outcome is unavailable, keep the payment state UNKNOWN and request authoritative status.",
+      "Escalate unresolved outcomes for manual review."
+    ]
+  }
+]
