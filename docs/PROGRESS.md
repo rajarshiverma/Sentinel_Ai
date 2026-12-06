@@ -13,16 +13,17 @@ Review code together before committing; add failure tests where they verify mean
 ## Week 2 — in progress
 
 - [x] Consolidate weekly tasks, decisions and budget into one progress file. **Commit:** `7244045`.
-- [x] Establish weekly fresh-session reviews and risk-focused failure testing. **Commit:** pending.
+- [x] Establish weekly fresh-session reviews and risk-focused failure testing. **Commit:** `84aed2a`.
 - [x] Add a provider-independent harness for three read-only fixture tools; incomplete evidence or a timeout produces a partial report. **Commit:** `fa728d1`.
-- [ ] Finish append-only sessions: local JSONL prototype records validated synthetic results inline when `session_path` is supplied; the API does not yet supply it. Replay and durability are incomplete. **Commit:** pending.
+- [ ] Finish append-only sessions: replay and durability remain incomplete.
+- [x] Save a separate synthetic session file for each API request; failed storage preparation returns a partial report. **Commit:** pending.
 - [x] Record synthetic tool events and replay validated evidence for a completed attempt; incomplete or failed attempts have no replayed result. **Commit:** `f35a114`.
 - [ ] Add context budget and compaction while preserving uncertainty and evidence provenance.
 - [ ] Add versioned runbooks and an offline-tested Claude adapter; prove provider swaps do not change the tools.
 - [ ] Complete integration, failure tests and the Week 2 acceptance gate; release v0.2.
 
-**Latest verification:** 2026-12-06, `.venv312\Scripts\python -m pytest -q`: 32 passed. Replay is assisted, reads an explicitly supplied local log, and does not resume an investigation; independent reproduction and user understanding remain in progress.
+**Latest verification:** 2026-12-06, `.venv312\Scripts\python -m pytest -q`: 34 passed. API tests check per-request logs and an unavailable session directory. Replay is assisted and does not resume an investigation; independent reproduction and user understanding remain in progress.
 
-**Current decisions and limits:** JSONL is a local teaching prototype instead of the roadmap's eventual PostgreSQL event log; it has no transactional or multi-writer durability guarantee. Inline synthetic results replace separate hashed files to reduce complexity; large or real results need a reviewed storage design. Tools read fixtures, no financial actions are authorized, and an unavailable beneficiary outcome remains UNKNOWN. Retry/backoff and remote-call deadlines are not implemented. Roll back session recording by omitting `session_path`.
+**Current decisions and limits:** JSONL is a local teaching prototype instead of the roadmap's eventual PostgreSQL event log; it has no transactional or durability guarantee. The ignored session folder grows with each request and contains synthetic evidence only; it has no retention policy. Inline synthetic results replace separate hashed files to reduce complexity; large or real results need a reviewed storage design. Tools read fixtures, no financial actions are authorized, and an unavailable beneficiary outcome remains UNKNOWN. Retry/backoff and remote-call deadlines are not implemented. Roll back session recording by omitting `session_path`.
 
 **Budget:** INR 5,000 initial envelope, INR 10,000 ceiling. The latest 20-case Gemini run recorded 4,589 input and 1,195 output tokens, approximately $0.002940 at then-published paid rates; actual charges and earlier failed-call usage remain unverified. No paid service or live model call was added for Week 2 local session work. Earlier detailed evaluations and decisions remain in Git history; see `git log -- docs/PROGRESS.md docs/BUDGET.md docs/adr` and `evals/`.

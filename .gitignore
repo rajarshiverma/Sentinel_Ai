@@ -8,3 +8,4 @@ __pycache__/
 .uv-cache/
 .venv312/
 demo.py
+.sentinel_sessions/
