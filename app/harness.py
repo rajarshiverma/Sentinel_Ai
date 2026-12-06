@@ -5,16 +5,19 @@ from pathlib import Path
 from uuid import uuid4
 
 from app import tools
-from app.domain import Evidence, Incident, PartialReport, Report
+from app.domain import Evidence, Incident, PartialReport, Report, RunbookSelection
 from app.investigate import investigate, partial_report
 from app.providers import ModelProvider
+from app.runbooks import load_runbook
 from app.session_log import append_event
 
 
 def run_investigation(
-    incident: Incident, provider: ModelProvider, *, session_path: Path | None = None
+    incident: Incident, provider: ModelProvider, *, session_path: Path | None = None,
+    runbook_version: str = "1",
 ) -> Report | PartialReport:
     session_id = uuid4().hex if session_path else None
+    runbook = None
 
     def record(
         kind: str, source: str, result: list[Evidence] | None = None,
@@ -38,6 +41,15 @@ def run_investigation(
             append_event(session_path, event)
 
     try:
+        if incident.category == "upi_timeout":
+            runbook = RunbookSelection.model_validate(load_runbook("upi-timeout", runbook_version))
+            if session_path is not None:
+                append_event(session_path, {
+                    "type": "runbook_selected", "schema_version": 1,
+                    "session_id": session_id, "incident_id": incident.id,
+                    "at": datetime.now(timezone.utc).isoformat(), "actor": "harness",
+                    "runbook": runbook.model_dump(mode="json"),
+                })
         found = []
         for source, read in (
             ("ledger", tools.get_ledger_entries),
@@ -65,6 +77,6 @@ def run_investigation(
             raise ValueError("tool evidence snapshot is incomplete")
         ordered = [by_id[item.id] for item in incident.evidence]
         prepared = incident.model_copy(update={"evidence": ordered})
-        return investigate(prepared, provider)
+        return investigate(prepared, provider).model_copy(update={"runbook": runbook})
     except Exception as error:
-        return partial_report(incident, error)
+        return partial_report(incident, error).model_copy(update={"runbook": runbook})

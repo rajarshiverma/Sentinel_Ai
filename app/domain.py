@@ -108,10 +108,17 @@ class ActionRecord(StrictModel):
     executed: list[str] = Field(default_factory=list)
 
 
+class RunbookSelection(StrictModel):
+    id: str = Field(min_length=1)
+    version: str = Field(min_length=1)
+    steps: tuple[str, ...] = Field(min_length=1)
+
+
 class Report(StrictModel):
     incident_id: str
     version: int = Field(default=1, ge=1)
     report_type: Literal["initial_summary"] = "initial_summary"
+    runbook: RunbookSelection | None = None
     classification: str
     severity: Literal["UNASSESSED"] = "UNASSESSED"
     severity_rationale: str
@@ -196,6 +203,7 @@ class Report(StrictModel):
 class PartialReport(StrictModel):
     incident_id: str
     report_type: Literal["partial_summary"] = "partial_summary"
+    runbook: RunbookSelection | None = None
     classification: str
     detected_at: SourceTime
     value_at_risk_paise: int = Field(ge=0)

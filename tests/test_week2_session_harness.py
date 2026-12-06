@@ -12,7 +12,7 @@ def test_harness_records_read_attempts(tmp_path):
     path = tmp_path / "session.jsonl"
 
     report = harness.run_investigation(incident, MockProvider(), session_path=path)
-    events = list(read_events(path))
+    events = [event for event in read_events(path) if event["type"] != "runbook_selected"]
 
     assert isinstance(report, Report)
     assert [(event["type"], event["source"]) for event in events] == [
@@ -45,7 +45,7 @@ def test_harness_records_failed_read(tmp_path, monkeypatch):
 
     assert isinstance(report, PartialReport)
     assert report.failure_kind == "timeout"
-    events = list(read_events(path))
+    events = [event for event in read_events(path) if event["type"] != "runbook_selected"]
     assert [(event["type"], event["source"]) for event in events] == [
         ("tool_started", "ledger"), ("tool_finished", "ledger"),
         ("tool_started", "switch"), ("tool_failed", "switch"),
@@ -107,7 +107,7 @@ def test_compaction_rejects_missing_evidence(tmp_path):
     incident, _ = load_scenario("UPI-001")
     path = tmp_path / "session.jsonl"
     report = harness.run_investigation(incident, MockProvider(), session_path=path)
-    events = [event for event in read_events(path) if event["source"] != "switch"]
+    events = [event for event in read_events(path) if event.get("source") != "switch"]
 
     with pytest.raises(ValueError, match="missing from session"):
         compact_session(events, report)
