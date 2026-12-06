@@ -24,7 +24,7 @@ def test_explicit_versions_return_distinct_guidance():
 
 def test_missing_version_is_not_replaced_with_latest():
     with pytest.raises(ValueError, match="exist exactly once"):
-        load_runbook("upi-timeout", "3")
+        load_runbook("upi-timeout", "missing-version")
 
 
 def test_investigation_pins_runbook_snapshot_before_changes(tmp_path, monkeypatch):
@@ -74,6 +74,14 @@ def test_selected_version_is_in_report():
     report = run_investigation(incident, MockProvider(), runbook_version="2")
     assert isinstance(report, Report)
     assert report.runbook.version == "2"
+
+
+def test_version_three_is_recorded_in_report():
+    incident, _ = load_scenario("UPI-001")
+    report = run_investigation(incident, MockProvider(), runbook_version="3")
+    assert isinstance(report, Report)
+    assert report.runbook.version == "3"
+    assert report.diagnosis.state == TransactionState.UNKNOWN
 
 
 def test_tool_failure_preserves_selected_runbook(monkeypatch):

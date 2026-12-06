@@ -1,6 +1,16 @@
 [
   {
     "id": "upi-timeout",
+    "version": "3",
+    "steps": [
+      "Check ledger and switch evidence and record their source and time.",
+      "If the beneficiary outcome is unavailable, keep the payment state UNKNOWN and request authoritative status.",
+      "Escalate unresolved outcomes for manual review.",
+      "Record the time and result of the manual review."
+    ]
+  },
+  {
+    "id": "upi-timeout",
     "version": "1",
     "steps": [
       "Check ledger and switch evidence.",
