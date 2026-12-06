@@ -2,6 +2,8 @@
 
 Keep weekly tasks, decisions and budget here. Add the next week when the current week finishes. Add a completed task's commit ID in the following update: a commit cannot contain its own final ID. Use `git show --stat <commit>` to inspect changed files.
 
+Review code together before committing; add failure tests where they verify meaningful risks. At each week end, use a fresh session for an independent code review before calling the milestone complete. A fresh session reduces carryover assumptions but does not guarantee an unbiased review.
+
 ## Week 1 — complete (synthetic development gate)
 
 - [x] Build synthetic incidents, evidence tools, mock and Gemini providers, validated reports and failure escalation. **Commits:** `5f20249`, `3876ee2`.
@@ -11,9 +13,10 @@ Keep weekly tasks, decisions and budget here. Add the next week when the current
 ## Week 2 — in progress
 
 - [x] Consolidate weekly tasks, decisions and budget into one progress file. **Commit:** `7244045`.
+- [x] Establish weekly fresh-session reviews and risk-focused failure testing. **Commit:** pending.
 - [x] Add a provider-independent harness for three read-only fixture tools; incomplete evidence or a timeout produces a partial report. **Commit:** `fa728d1`.
 - [ ] Finish append-only sessions: local JSONL prototype records validated synthetic results inline when `session_path` is supplied; the API does not yet supply it. Replay and durability are incomplete. **Commit:** pending.
-- [x] Record synthetic tool events and replay validated evidence for a completed attempt; incomplete or failed attempts have no replayed result. **Commit:** pending.
+- [x] Record synthetic tool events and replay validated evidence for a completed attempt; incomplete or failed attempts have no replayed result. **Commit:** `f35a114`.
 - [ ] Add context budget and compaction while preserving uncertainty and evidence provenance.
 - [ ] Add versioned runbooks and an offline-tested Claude adapter; prove provider swaps do not change the tools.
 - [ ] Complete integration, failure tests and the Week 2 acceptance gate; release v0.2.
