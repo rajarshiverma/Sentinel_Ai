@@ -10,13 +10,15 @@ Keep weekly tasks, decisions and budget here. Add the next week when the current
 
 ## Week 2 — in progress
 
+- [x] Consolidate weekly tasks, decisions and budget into one progress file. **Commit:** `7244045`.
 - [x] Add a provider-independent harness for three read-only fixture tools; incomplete evidence or a timeout produces a partial report. **Commit:** `fa728d1`.
 - [ ] Finish append-only sessions: local JSONL prototype records validated synthetic results inline when `session_path` is supplied; the API does not yet supply it. Replay and durability are incomplete. **Commit:** pending.
+- [x] Record synthetic tool events and replay validated evidence for a completed attempt; incomplete or failed attempts have no replayed result. **Commit:** pending.
 - [ ] Add context budget and compaction while preserving uncertainty and evidence provenance.
 - [ ] Add versioned runbooks and an offline-tested Claude adapter; prove provider swaps do not change the tools.
 - [ ] Complete integration, failure tests and the Week 2 acceptance gate; release v0.2.
 
-**Latest verification:** 2026-12-06, `.venv312\Scripts\python -m pytest -q`: 32 passed. Session work is assisted; independent reproduction and user understanding remain in progress.
+**Latest verification:** 2026-12-06, `.venv312\Scripts\python -m pytest -q`: 32 passed. Replay is assisted, reads an explicitly supplied local log, and does not resume an investigation; independent reproduction and user understanding remain in progress.
 
 **Current decisions and limits:** JSONL is a local teaching prototype instead of the roadmap's eventual PostgreSQL event log; it has no transactional or multi-writer durability guarantee. Inline synthetic results replace separate hashed files to reduce complexity; large or real results need a reviewed storage design. Tools read fixtures, no financial actions are authorized, and an unavailable beneficiary outcome remains UNKNOWN. Retry/backoff and remote-call deadlines are not implemented. Roll back session recording by omitting `session_path`.
 
