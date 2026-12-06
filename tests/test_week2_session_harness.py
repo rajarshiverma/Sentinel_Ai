@@ -4,7 +4,7 @@ from app.providers import MockProvider
 from app.scenarios import load_scenario
 import pytest
 
-from app.session_log import read_events, replay_tool_result
+from app.session_log import compact_session, read_events, replay_tool_result
 
 
 def test_harness_records_read_attempts(tmp_path):
@@ -88,3 +88,26 @@ def test_event_write_failure_stops_investigation(tmp_path, monkeypatch):
     assert isinstance(report, PartialReport)
     assert events[-1]["type"] == "tool_started"
     assert report.diagnosis is None
+
+
+def test_compaction_preserves_unknown_and_evidence_references(tmp_path):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    report = harness.run_investigation(incident, MockProvider(), session_path=path)
+
+    summary = compact_session(read_events(path), report)
+
+    assert summary["transaction_states"][incident.transaction_id] == "UNKNOWN"
+    assert summary["uncertainty"] == report.uncertainty
+    assert [item["id"] for item in summary["evidence"]] == report.evidence_ids
+    assert {item["source"] for item in summary["evidence"]} == {"ledger", "switch", "log"}
+
+
+def test_compaction_rejects_missing_evidence(tmp_path):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    report = harness.run_investigation(incident, MockProvider(), session_path=path)
+    events = [event for event in read_events(path) if event["source"] != "switch"]
+
+    with pytest.raises(ValueError, match="missing from session"):
+        compact_session(events, report)

@@ -4,7 +4,7 @@ import json
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from app.domain import Evidence
+from app.domain import Evidence, Report
 
 
 def append_event(path: Path, event: dict[str, object]) -> None:
@@ -47,3 +47,34 @@ def replay_tool_result(events: Iterable[dict[str, object]], attempt_id: str) -> 
     if not isinstance(records, list):
         raise ValueError("completed attempt is missing records")
     return [Evidence.model_validate(record) for record in records]
+
+
+def compact_session(events: Iterable[dict[str, object]], report: Report) -> dict[str, object]:
+    """Build a reference summary from a completed report and its recorded evidence."""
+    recorded = list(events)
+    evidence = {}
+    for event in recorded:
+        if event.get("type") != "tool_finished":
+            continue
+        if event.get("incident_id") != report.incident_id:
+            raise ValueError("session incident does not match report")
+        attempt_id = event.get("attempt_id")
+        if not isinstance(attempt_id, str):
+            raise ValueError("missing attempt ID")
+        for item in replay_tool_result(recorded, attempt_id):
+            if item.source != event.get("source") or item.id in evidence:
+                raise ValueError("invalid or duplicate evidence")
+            evidence[item.id] = item
+
+    if set(report.evidence_ids) - evidence.keys():
+        raise ValueError("report evidence is missing from session")
+    return {
+        "incident_id": report.incident_id,
+        "transaction_states": {key: state.value for key, state in report.transaction_states.items()},
+        "uncertainty": report.uncertainty,
+        "evidence": [
+            {"id": evidence[item_id].id, "source": evidence[item_id].source,
+             "observed_at": evidence[item_id].observed_at.isoformat()}
+            for item_id in report.evidence_ids
+        ],
+    }
