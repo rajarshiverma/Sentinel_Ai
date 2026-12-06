@@ -20,7 +20,8 @@ Review code together before committing; add failure tests where they verify mean
 - [x] Record synthetic tool events and replay validated evidence for a completed attempt; incomplete or failed attempts have no replayed result. **Commit:** `f35a114`.
 - [ ] Add context budget and compaction while preserving uncertainty and evidence provenance.
 - [x] Add an offline arithmetic check for mandatory input and reserved output; not yet connected to a provider. **Commit:** `cecb78f`.
-- [x] Exercise a practice budget gate with supplied counts and a provider spy; oversized input skips the provider. **Commit:** pending.
+- [x] Exercise a practice budget gate with supplied counts and a provider spy; oversized input skips the provider. **Commit:** `1da7182`.
+- [x] Build Gemini prompt in one variable before generation; real token counting is not yet connected. **Commit:** pending.
 - [ ] Add versioned runbooks and an offline-tested Claude adapter; prove provider swaps do not change the tools.
 - [ ] Complete integration, failure tests and the Week 2 acceptance gate; release v0.2.
 
