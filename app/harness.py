@@ -5,10 +5,24 @@ from pathlib import Path
 from uuid import uuid4
 
 from app import tools
+from app.context_budget import fits_context
 from app.domain import Evidence, Incident, PartialReport, Report
 from app.investigate import investigate, partial_report
 from app.providers import ModelProvider
 from app.session_log import append_event
+
+
+def run_with_practice_budget(
+    incident: Incident, provider: ModelProvider, *,
+    limit: int, instructions: int, evidence: int, output_reserve: int,
+) -> Report | PartialReport:
+    """Demonstrate a budget gate using supplied counts, not a model tokenizer."""
+    try:
+        if not fits_context(limit, instructions, evidence, output_reserve):
+            raise ValueError("context budget exceeded")
+    except ValueError as error:
+        return partial_report(incident, error)
+    return run_investigation(incident, provider)
 
 
 def run_investigation(
