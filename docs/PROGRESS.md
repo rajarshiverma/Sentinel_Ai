@@ -21,11 +21,12 @@ Review code together before committing; add failure tests where they verify mean
 - [ ] Add context budget and compaction while preserving uncertainty and evidence provenance.
 - [x] Add an offline arithmetic check for mandatory input and reserved output; not yet connected to a provider. **Commit:** `cecb78f`.
 - [x] Exercise a practice budget gate with supplied counts and a provider spy; oversized input skips the provider. **Commit:** `1da7182`.
-- [x] Build Gemini prompt in one variable before generation; real token counting is not yet connected. **Commit:** pending.
+- [x] Build Gemini prompt in one variable before generation; real token counting is not yet connected. **Commit:** `6b87beb`.
+- [x] Practice counting a captured prompt and rejecting invalid or oversized counts with fake clients. **Commit:** pending.
 - [ ] Add versioned runbooks and an offline-tested Claude adapter; prove provider swaps do not change the tools.
 - [ ] Complete integration, failure tests and the Week 2 acceptance gate; release v0.2.
 
-**Latest verification:** 2026-12-06, `.venv312\Scripts\python -m pytest -q`: 38 passed. The practice budget gate uses supplied numbers and is not connected to the API or live providers; replay does not resume an investigation. Independent reproduction and user understanding remain in progress.
+**Latest verification:** 2026-12-07, `.venv312\Scripts\python -m pytest -q`: 41 passed. The practice budget check uses fake counts and is not connected to the API or live providers; replay does not resume an investigation. Independent reproduction and user understanding remain in progress.
 
 **Current decisions and limits:** JSONL is a local teaching prototype instead of the roadmap's eventual PostgreSQL event log; it has no transactional or durability guarantee. The ignored session folder grows with each request and contains synthetic evidence only; it has no retention policy. Inline synthetic results replace separate hashed files to reduce complexity; large or real results need a reviewed storage design. Tools read fixtures, no financial actions are authorized, and an unavailable beneficiary outcome remains UNKNOWN. Retry/backoff and remote-call deadlines are not implemented. Roll back session recording by omitting `session_path`.
 

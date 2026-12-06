@@ -1,6 +1,6 @@
 import pytest
 
-from app.context_budget import fits_context
+from app.context_budget import check_prompt_budget, fits_context
 from app.domain import PartialReport, Report
 from app.harness import run_with_practice_budget
 from app.providers import MockProvider
@@ -44,3 +44,29 @@ def test_budget_gate_calls_provider_only_when_content_fits():
     )
     assert isinstance(report, Report)
     assert spy.called
+
+
+@pytest.mark.parametrize("count", [None, 71])
+def test_prompt_budget_stops_before_generation(count):
+    class FakeModels:
+        generated = False
+
+        def count_tokens(self, **kwargs):
+            return type("Count", (), {"total_tokens": count})()
+
+        def generate_content(self, **kwargs):
+            self.generated = True
+
+    models = FakeModels()
+    with pytest.raises(ValueError):
+        check_prompt_budget(models, "test-model", "test prompt", limit=100, output_reserve=20, margin=10)
+        models.generate_content(model="test-model", contents="test prompt")
+    assert not models.generated
+
+
+def test_prompt_budget_accepts_count_with_reserve_and_margin():
+    class FakeModels:
+        def count_tokens(self, **kwargs):
+            return type("Count", (), {"total_tokens": 70})()
+
+    check_prompt_budget(FakeModels(), "test-model", "test prompt", limit=100, output_reserve=20, margin=10)
