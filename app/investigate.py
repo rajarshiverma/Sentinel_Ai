@@ -1,6 +1,7 @@
 """Deterministic safety checks independent of the provider."""
 
 from app.domain import CAUSE_LABELS, NEXT_STEPS, Amounts, Incident, PartialReport, Report, SourceTime, TransactionState
+from app.context_budget import ContextBudgetExceeded, ContextCountFailed
 from app.ledger import journal_balanced
 from app.providers import ModelProvider
 
@@ -58,7 +59,9 @@ def partial_report(incident: Incident, error: Exception) -> PartialReport:
         detected_at=SourceTime(at=incident.detected_at, source="scenario_fixture"),
         value_at_risk_paise=incident.amount_paise,
         evidence_ids=[item.id for item in incident.evidence],
-        failure_kind="timeout" if isinstance(error, TimeoutError)
+        failure_kind="context_budget_exceeded" if isinstance(error, ContextBudgetExceeded)
+                     else "context_count_failed" if isinstance(error, ContextCountFailed)
+                     else "timeout" if isinstance(error, TimeoutError)
                      or getattr(error, "status", None) == "DEADLINE_EXCEEDED" else "investigation_failed",
     )
 

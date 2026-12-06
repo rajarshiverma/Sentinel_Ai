@@ -201,6 +201,6 @@ class PartialReport(StrictModel):
     value_at_risk_paise: int = Field(ge=0)
     evidence_ids: list[str]
     diagnosis: None = None
-    failure_kind: Literal["timeout", "investigation_failed"]
+    failure_kind: Literal["timeout", "investigation_failed", "context_budget_exceeded", "context_count_failed"]
     escalation: Literal["manual_investigation"] = "manual_investigation"
     human_review_required: bool = True

@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from app.context_budget import check_prompt_budget
 from app.domain import CAUSE_LABELS, NEXT_STEPS, Diagnosis, Incident, TransactionState
+
+LAB_CONTEXT_LIMIT = 8192
+OUTPUT_RESERVE = 1024
+CONTEXT_MARGIN = 512
 
 
 @dataclass(frozen=True)
@@ -112,13 +117,17 @@ class GeminiProvider:
                      "For a debit with switch timeout and missing beneficiary result, use insufficient_evidence; "
                      "do not recommend refund, retry, or a financial action. "
                      "Choose cause and next_step from the schema values. Cite evidence IDs.\n" + json.dumps(payload))
+        check_prompt_budget(
+            client.models, self.model_id, prompt, limit=LAB_CONTEXT_LIMIT,
+            output_reserve=OUTPUT_RESERVE, margin=CONTEXT_MARGIN,
+        )
         response = client.models.generate_content(
             model=self.model_id,
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_json_schema=schema,
-                max_output_tokens=1024,
+                max_output_tokens=OUTPUT_RESERVE,
                 automatic_continuation=False,
             ),
         )

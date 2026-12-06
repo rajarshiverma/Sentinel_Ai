@@ -188,20 +188,22 @@ def test_gemini_rejects_modified_fixture_before_key_check(monkeypatch):
 
 def test_gemini_adapter_payload_and_usage_without_network(monkeypatch, tmp_path):
     from google import genai
-    from app.context_budget import count_prompt_tokens
 
     monkeypatch.setenv("SENTINEL_ALLOW_LIVE", "1")
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     env_file = tmp_path / ".env"
     env_file.write_text("GEMINI_API_KEY=test-only-key\nSENTINEL_ALLOW_LIVE=1\n", encoding="utf-8")
     seen = {}
+    calls = []
 
     class FakeModels:
         def count_tokens(self, **kwargs):
+            calls.append("count")
             seen["counted"] = kwargs
             return type("Count", (), {"total_tokens": 42})()
 
         def generate_content(self, **kwargs):
+            calls.append("generate")
             seen.update(kwargs)
             class Response:
                 text = Diagnosis(state="UNKNOWN", cause="insufficient_evidence", confirmed=False,
@@ -224,7 +226,7 @@ def test_gemini_adapter_payload_and_usage_without_network(monkeypatch, tmp_path)
     provider = GeminiProvider(model_id="gemini-3.8-flash")
     provider.env_file = env_file
     result = provider.generate(incident)
-    assert count_prompt_tokens(FakeModels(), seen["model"], seen["contents"]) == 42
+    assert calls == ["count", "generate"]
     assert seen["counted"] == {"model": seen["model"], "contents": seen["contents"]}
     assert result.input_tokens == 42 and result.output_tokens == 7
     assert result.thought_tokens == 3 and result.total_tokens == 52
