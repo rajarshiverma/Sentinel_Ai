@@ -18,6 +18,8 @@ def investigate(incident: Incident, provider: ModelProvider) -> Report:
         raise ValueError("unrecognized cause label")
     evidence_text = " ".join(item.detail.lower() for item in incident.evidence)
     cited = [item for item in incident.evidence if item.id in diagnosis.evidence_ids]
+    if diagnosis.cause == "cbs_outage" and not any("cbs unavailable" in item.detail.lower() for item in cited):
+        raise ValueError("CBS outage lacks supporting evidence")
     switch_text = " ".join(item.detail.lower() for item in cited if item.source == "switch")
     ledger_text = " ".join(item.detail.lower() for item in cited if item.source == "ledger")
     if incident.journal and not journal_balanced(incident.journal):

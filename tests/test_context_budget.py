@@ -137,7 +137,7 @@ def test_followup_rejects_changed_evidence_and_invalid_count(tmp_path):
         build_followup_context(incident, report, read_events(path), count_tokens=lambda _: None, **common)
 
 
-@pytest.mark.parametrize("failure", [None, "count_error", "over_budget", "unsupported_success"])
+@pytest.mark.parametrize("failure", [None, "count_error", "over_budget", "unsupported_success", "unsupported_cbs"])
 def test_gemini_followup_is_counted_validated_and_recorded(tmp_path, monkeypatch, failure):
     from google import genai
     from app.domain import Diagnosis
@@ -159,7 +159,8 @@ def test_gemini_followup_is_counted_validated_and_recorded(tmp_path, monkeypatch
         def generate_content(self, **kwargs):
             calls.append(("generate", kwargs["contents"]))
             state = "SUCCESS" if failure == "unsupported_success" else "UNKNOWN"
-            response = Diagnosis(state=state, cause="insufficient_evidence", confirmed=False,
+            cause = "cbs_outage" if failure == "unsupported_cbs" else "insufficient_evidence"
+            response = Diagnosis(state=state, cause=cause, confirmed=False,
                                  evidence_ids=["E2"], next_step="request_authoritative_status")
             usage = type("Usage", (), {"prompt_token_count": 100, "candidates_token_count": 30})()
             return type("Response", (), {"text": response.model_dump_json(), "usage_metadata": usage})()
@@ -191,7 +192,7 @@ def test_gemini_followup_is_counted_validated_and_recorded(tmp_path, monkeypatch
     else:
         assert isinstance(report, PartialReport) and report.diagnosis is None
         assert followup["status"] == "failed"
-        assert followup["failure_stage"] == ("validation" if failure == "unsupported_success" else "provider")
+        assert followup["failure_stage"] == ("validation" if failure in {"unsupported_success", "unsupported_cbs"} else "provider")
         if failure in {"count_error", "over_budget"}:
             assert [name for name, _ in calls] == ["count"]
 
