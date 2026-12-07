@@ -4,7 +4,7 @@ from app.providers import MockProvider
 from app.scenarios import load_scenario
 import pytest
 
-from app.session_log import compact_session, read_events, replay_tool_result
+from app.session_log import compact_session, read_events, replay_session, replay_tool_result
 
 
 def test_harness_records_read_attempts(tmp_path):
@@ -111,3 +111,39 @@ def test_compaction_rejects_missing_evidence(tmp_path):
 
     with pytest.raises(ValueError, match="missing from session"):
         compact_session(events, report)
+
+
+def test_replay_reconstructs_recorded_attempts_without_running_tools(tmp_path, monkeypatch):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    harness.run_investigation(incident, MockProvider(), session_path=path)
+    events = list(read_events(path))
+    interrupted = events[:4]  # runbook, completed ledger, started switch
+
+    def must_not_run(_):
+        pytest.fail("replay must not call tools")
+
+    monkeypatch.setattr(harness.tools, "get_transaction_status", must_not_run)
+    replayed = replay_session(interrupted)
+    attempts = list(replayed["attempts"].values())
+
+    assert replayed["incident_id"] == incident.id
+    assert replayed["runbook"]["version"] == "1"
+    assert [(item["source"], item["status"]) for item in attempts] == [
+        ("ledger", "finished"), ("switch", "started"),
+    ]
+    assert [item["id"] for item in attempts[0]["records"]] == ["UPI-001-E1"]
+    assert "records" not in attempts[1]
+
+
+def test_replay_rejects_mixed_sessions_and_duplicate_finishes(tmp_path):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    harness.run_investigation(incident, MockProvider(), session_path=path)
+    events = list(read_events(path))
+    finished = next(event for event in events if event["type"] == "tool_finished")
+
+    with pytest.raises(ValueError, match="different sessions"):
+        replay_session(events + [{**finished, "session_id": "other"}])
+    with pytest.raises(ValueError, match="order or source"):
+        replay_session(events + [finished])

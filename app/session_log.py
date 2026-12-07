@@ -4,7 +4,7 @@ import json
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from app.domain import Evidence, Report
+from app.domain import Evidence, Report, RunbookSelection
 
 
 def append_event(path: Path, event: dict[str, object]) -> None:
@@ -47,6 +47,53 @@ def replay_tool_result(events: Iterable[dict[str, object]], attempt_id: str) -> 
     if not isinstance(records, list):
         raise ValueError("completed attempt is missing records")
     return [Evidence.model_validate(record) for record in records]
+
+
+def replay_session(events: Iterable[dict[str, object]]) -> dict[str, object]:
+    """Reconstruct recorded attempts without rerunning tools or the provider."""
+    session_id = incident_id = None
+    runbook = None
+    attempts = {}
+    for event in events:
+        current_session = event.get("session_id")
+        current_incident = event.get("incident_id")
+        if not all(isinstance(value, str) and value for value in (current_session, current_incident)):
+            raise ValueError("session and incident IDs are required")
+        if session_id is None:
+            session_id, incident_id = current_session, current_incident
+        elif (session_id, incident_id) != (current_session, current_incident):
+            raise ValueError("events belong to different sessions or incidents")
+
+        kind = event.get("type")
+        if kind == "runbook_selected":
+            if runbook is not None or attempts:
+                raise ValueError("invalid runbook selection order")
+            runbook = RunbookSelection.model_validate(event.get("runbook")).model_dump(mode="json")
+            continue
+        attempt_id, source = event.get("attempt_id"), event.get("source")
+        if not isinstance(attempt_id, str) or not attempt_id or source not in {"ledger", "switch", "log"}:
+            raise ValueError("invalid tool attempt")
+        if kind == "tool_started" and attempt_id not in attempts:
+            attempts[attempt_id] = {"source": source, "status": "started"}
+        elif kind in {"tool_finished", "tool_failed"} and attempt_id in attempts:
+            attempt = attempts[attempt_id]
+            if attempt["status"] != "started" or attempt["source"] != source:
+                raise ValueError("invalid tool event order or source")
+            if kind == "tool_finished":
+                records = event.get("records")
+                if not isinstance(records, list):
+                    raise ValueError("completed attempt is missing records")
+                evidence = [Evidence.model_validate(item) for item in records]
+                if any(item.source != source for item in evidence):
+                    raise ValueError("tool evidence source mismatch")
+                attempt.update(status="finished", records=[item.model_dump(mode="json") for item in evidence])
+            else:
+                attempt.update(status="failed", failure_stage=event.get("failure_stage"))
+        else:
+            raise ValueError("invalid tool event order or type")
+    if session_id is None:
+        raise ValueError("session contains no events")
+    return {"session_id": session_id, "incident_id": incident_id, "runbook": runbook, "attempts": attempts}
 
 
 def compact_session(events: Iterable[dict[str, object]], report: Report) -> dict[str, object]:
