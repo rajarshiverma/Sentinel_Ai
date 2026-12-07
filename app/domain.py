@@ -116,6 +116,7 @@ class RunbookSelection(StrictModel):
 
 class Report(StrictModel):
     incident_id: str
+    session_id: str | None = None
     version: int = Field(default=1, ge=1)
     report_type: Literal["initial_summary"] = "initial_summary"
     runbook: RunbookSelection | None = None
@@ -202,6 +203,7 @@ class Report(StrictModel):
 
 class PartialReport(StrictModel):
     incident_id: str
+    session_id: str | None = None
     report_type: Literal["partial_summary"] = "partial_summary"
     runbook: RunbookSelection | None = None
     classification: str

@@ -77,6 +77,6 @@ def run_investigation(
             raise ValueError("tool evidence snapshot is incomplete")
         ordered = [by_id[item.id] for item in incident.evidence]
         prepared = incident.model_copy(update={"evidence": ordered})
-        return investigate(prepared, provider).model_copy(update={"runbook": runbook})
+        return investigate(prepared, provider).model_copy(update={"runbook": runbook, "session_id": session_id})
     except Exception as error:
-        return partial_report(incident, error).model_copy(update={"runbook": runbook})
+        return partial_report(incident, error).model_copy(update={"runbook": runbook, "session_id": session_id})
