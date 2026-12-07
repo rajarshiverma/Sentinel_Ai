@@ -54,6 +54,7 @@ def replay_session(events: Iterable[dict[str, object]]) -> dict[str, object]:
     session_id = incident_id = None
     runbook = None
     attempts = {}
+    followups = {}
     for event in events:
         current_session = event.get("session_id")
         current_incident = event.get("incident_id")
@@ -69,6 +70,26 @@ def replay_session(events: Iterable[dict[str, object]]) -> dict[str, object]:
             if runbook is not None or attempts:
                 raise ValueError("invalid runbook selection order")
             runbook = RunbookSelection.model_validate(event.get("runbook")).model_dump(mode="json")
+            continue
+        if kind in {"followup_started", "followup_finished", "followup_failed"}:
+            followup_id = event.get("followup_id")
+            if not isinstance(followup_id, str) or not followup_id:
+                raise ValueError("invalid follow-up ID")
+            if kind == "followup_started" and followup_id not in followups:
+                followups[followup_id] = {"status": "started"}
+            elif followup_id in followups and followups[followup_id]["status"] == "started":
+                if kind == "followup_finished":
+                    result = Report.model_validate(event.get("report"))
+                    if result.incident_id != incident_id or result.session_id != session_id:
+                        raise ValueError("follow-up report does not match session")
+                    followups[followup_id] = {"status": "finished", "report": result.model_dump(mode="json")}
+                elif kind == "followup_failed":
+                    followups[followup_id] = {"status": "failed", "failure_kind": event.get("failure_kind"),
+                                              "failure_stage": event.get("failure_stage")}
+                else:
+                    raise ValueError("invalid follow-up event order")
+            else:
+                raise ValueError("invalid follow-up event order")
             continue
         attempt_id, source = event.get("attempt_id"), event.get("source")
         if not isinstance(attempt_id, str) or not attempt_id or source not in {"ledger", "switch", "log"}:
@@ -93,7 +114,8 @@ def replay_session(events: Iterable[dict[str, object]]) -> dict[str, object]:
             raise ValueError("invalid tool event order or type")
     if session_id is None:
         raise ValueError("session contains no events")
-    return {"session_id": session_id, "incident_id": incident_id, "runbook": runbook, "attempts": attempts}
+    return {"session_id": session_id, "incident_id": incident_id, "runbook": runbook,
+            "attempts": attempts, "followups": followups}
 
 
 def compact_session(events: Iterable[dict[str, object]], report: Report) -> dict[str, object]:

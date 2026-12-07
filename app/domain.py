@@ -118,7 +118,7 @@ class Report(StrictModel):
     incident_id: str
     session_id: str | None = None
     version: int = Field(default=1, ge=1)
-    report_type: Literal["initial_summary"] = "initial_summary"
+    report_type: Literal["initial_summary", "operational_update"] = "initial_summary"
     runbook: RunbookSelection | None = None
     classification: str
     severity: Literal["UNASSESSED"] = "UNASSESSED"
