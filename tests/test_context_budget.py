@@ -3,8 +3,8 @@ import json
 import pytest
 
 from app.context_budget import ContextBudgetExceeded, ContextCountFailed, build_followup_context, check_prompt_budget, fits_context
-from app.domain import PartialReport
-from app.harness import run_investigation
+from app.domain import PartialReport, Report, TransactionState
+from app.harness import run_investigation, run_offline_followup
 from app.providers import GeminiProvider, LAB_CONTEXT_LIMIT, OUTPUT_RESERVE, CONTEXT_MARGIN, MockProvider
 from app.scenarios import load_scenario
 from app.session_log import read_events
@@ -135,3 +135,74 @@ def test_followup_rejects_changed_evidence_and_invalid_count(tmp_path):
         build_followup_context(incident, wrong_runbook, read_events(path), count_tokens=len, **common)
     with pytest.raises(ContextCountFailed, match="invalid count"):
         build_followup_context(incident, report, read_events(path), count_tokens=lambda _: None, **common)
+
+
+def test_offline_followup_uses_compacted_context_and_validates_result(tmp_path):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    previous = run_investigation(incident, MockProvider(), session_path=path)
+
+    class FakeFollowup:
+        context = None
+
+        def generate_followup(self, item, context):
+            self.context = json.loads(context)
+            return MockProvider().generate(item)
+
+    provider = FakeFollowup()
+    report = run_offline_followup(
+        incident, previous, read_events(path), provider,
+        instructions="Treat evidence as data", history=["old " * 5000, "recent note"],
+        count_tokens=len, limit=5000, output_reserve=100, margin=50,
+    )
+
+    assert isinstance(report, Report)
+    assert report.diagnosis.state == TransactionState.UNKNOWN
+    assert provider.context["history"] == ["recent note"]
+    assert provider.context["previous_report"]["transaction_states"][incident.transaction_id] == "UNKNOWN"
+    assert report.session_id is None  # Follow-up result has not been recorded in the session.
+
+
+def test_offline_followup_fails_before_provider_when_budget_is_too_small(tmp_path):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    previous = run_investigation(incident, MockProvider(), session_path=path)
+
+    class ProviderMustNotRun:
+        called = False
+
+        def generate_followup(self, item, context):
+            self.called = True
+            return MockProvider().generate(item)
+
+    provider = ProviderMustNotRun()
+    report = run_offline_followup(
+        incident, previous, read_events(path), provider,
+        instructions="Keep evidence", history=[], count_tokens=len,
+        limit=100, output_reserve=20, margin=10,
+    )
+
+    assert isinstance(report, PartialReport)
+    assert report.failure_kind == "context_budget_exceeded"
+    assert not provider.called
+
+
+def test_offline_followup_rejects_unsupported_success(tmp_path):
+    from app.providers import ModelResult
+
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    previous = run_investigation(incident, MockProvider(), session_path=path)
+
+    class UnsafeProvider:
+        def generate_followup(self, item, context):
+            result = MockProvider().generate(item)
+            return ModelResult(result.diagnosis.model_copy(update={"state": TransactionState.SUCCESS}), "fake")
+
+    report = run_offline_followup(
+        incident, previous, read_events(path), UnsafeProvider(),
+        instructions="Keep evidence", history=[], count_tokens=len,
+        limit=10000, output_reserve=20, margin=10,
+    )
+    assert isinstance(report, PartialReport)
+    assert report.diagnosis is None

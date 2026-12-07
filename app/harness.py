@@ -2,14 +2,42 @@
 
 from datetime import datetime, timezone
 from pathlib import Path
+from collections.abc import Callable, Iterable
+from typing import Protocol
 from uuid import uuid4
 
 from app import tools
+from app.context_budget import build_followup_context
 from app.domain import Evidence, Incident, PartialReport, Report, RunbookSelection
 from app.investigate import investigate, partial_report
-from app.providers import ModelProvider
+from app.providers import ModelProvider, ModelResult
 from app.runbooks import load_runbook
 from app.session_log import append_event
+
+
+class FollowupProvider(Protocol):
+    def generate_followup(self, incident: Incident, context: str) -> ModelResult: ...
+
+
+def run_offline_followup(
+    incident: Incident, previous: Report, events: Iterable[dict[str, object]], provider: FollowupProvider, *,
+    instructions: str, history: list[str], count_tokens: Callable[[str], int],
+    limit: int, output_reserve: int, margin: int,
+) -> Report | PartialReport:
+    """Exercise follow-up context and validation with an offline provider."""
+    try:
+        context = build_followup_context(
+            incident, previous, events, instructions=instructions, history=history,
+            count_tokens=count_tokens, limit=limit, output_reserve=output_reserve, margin=margin,
+        )
+
+        class FollowupAdapter:
+            def generate(self, item: Incident) -> ModelResult:
+                return provider.generate_followup(item, context)
+
+        return investigate(incident, FollowupAdapter()).model_copy(update={"runbook": previous.runbook})
+    except Exception as error:
+        return partial_report(incident, error).model_copy(update={"runbook": previous.runbook})
 
 
 def run_investigation(
