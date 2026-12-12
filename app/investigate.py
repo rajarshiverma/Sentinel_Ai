@@ -1,6 +1,6 @@
 """Deterministic safety checks independent of the provider."""
 
-from app.domain import CAUSE_LABELS, NEXT_STEPS, Amounts, Incident, PartialReport, Report, SourceTime, TransactionState
+from app.domain import Amounts, Incident, PartialReport, Report, SourceTime, TransactionState, validate_diagnosis_evidence
 from app.context_budget import ContextBudgetExceeded, ContextCountFailed
 from app.ledger import journal_balanced
 from app.providers import ModelProvider
@@ -9,29 +9,10 @@ from app.providers import ModelProvider
 def investigate(incident: Incident, provider: ModelProvider) -> Report:
     result = provider.generate(incident)
     diagnosis = result.diagnosis
-    known_ids = {item.id for item in incident.evidence}
-    if not diagnosis.evidence_ids or not set(diagnosis.evidence_ids) <= known_ids:
-        raise ValueError("diagnosis cites missing evidence")
-    if diagnosis.next_step not in NEXT_STEPS:
-        raise ValueError("unapproved next step")
-    if diagnosis.cause not in CAUSE_LABELS:
-        raise ValueError("unrecognized cause label")
-    evidence_text = " ".join(item.detail.lower() for item in incident.evidence)
+    validate_diagnosis_evidence(diagnosis, incident.evidence)
     cited = [item for item in incident.evidence if item.id in diagnosis.evidence_ids]
-    if diagnosis.cause == "cbs_outage" and not any("cbs unavailable" in item.detail.lower() for item in cited):
-        raise ValueError("CBS outage lacks supporting evidence")
-    switch_text = " ".join(item.detail.lower() for item in cited if item.source == "switch")
-    ledger_text = " ".join(item.detail.lower() for item in cited if item.source == "ledger")
     if incident.journal and not journal_balanced(incident.journal):
         raise ValueError("journal is imbalanced; escalate before reporting")
-    if diagnosis.state == TransactionState.SUCCESS and "beneficiary credit confirmed" not in switch_text:
-        raise ValueError("success lacks authoritative evidence")
-    if diagnosis.state == TransactionState.REVERSED and "reversal confirmed" not in ledger_text:
-        raise ValueError("reversal lacks authoritative evidence")
-    if "switch timeout" in evidence_text and not any(
-        ("beneficiary credit confirmed" in switch_text, "reversal confirmed" in ledger_text)
-    ) and diagnosis.state != TransactionState.UNKNOWN:
-        raise ValueError("timeout outcome must remain unknown")
     upi_service = incident.category in {"upi_timeout", "duplicate_request"}
     return Report(
         incident_id=incident.id,

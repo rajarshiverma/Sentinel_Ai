@@ -3,6 +3,12 @@ from app.domain import PartialReport, Report, TransactionState
 from app.providers import MockProvider
 from app.scenarios import all_scenarios, load_scenario
 
+class SpyProvider:
+    def __init__(self):
+        self.called = False
+
+    def generate(self, _):
+        self.called = True
 
 def test_harness_reads_tools_before_provider(monkeypatch):
     incident, _ = load_scenario("UPI-001")
@@ -21,6 +27,7 @@ def test_harness_reads_tools_before_provider(monkeypatch):
             calls.append("provider")
             assert [e.id for e in item.evidence] == [e.id for e in incident.evidence]
             return MockProvider().generate(item)
+
 
     report = harness.run_investigation(incident, RecordingProvider())
     assert isinstance(report, Report)
@@ -61,3 +68,13 @@ def test_harness_preserves_mock_baseline():
         assert isinstance(report, Report)
         assert report.diagnosis.state == expected["state"]
         assert report.diagnosis.cause == expected["cause"]
+
+def test_wrong_log_source_skips_provider(monkeypatch):
+    incident, _ = load_scenario("UPI-001")
+    log = harness.tools.get_logs(incident)[0]
+    wrong_log = {**log, "source": "switch"}
+    monkeypatch.setattr(harness.tools, "get_logs", lambda _: [wrong_log])
+    spy = SpyProvider()
+    report = harness.run_investigation(incident, spy)
+    assert isinstance(report, PartialReport)
+    assert spy.called is False

@@ -10,7 +10,7 @@ from app.domain import Evidence, Incident, PartialReport, Report, RunbookSelecti
 from app.investigate import investigate, partial_report
 from app.providers import CONTEXT_MARGIN, LAB_CONTEXT_LIMIT, OUTPUT_RESERVE, GeminiProvider, MockProvider, ModelProvider, ModelResult
 from app.runbooks import load_runbook
-from app.session_log import append_event, read_events
+from app.session_log import append_event, read_events, replay_session
 
 
 def run_followup(
@@ -35,6 +35,9 @@ def run_followup(
         if isinstance(provider, GeminiProvider):
             provider._validate_fixture(incident)
         events = list(read_events(session_path))
+        session = replay_session(events)
+        if any(item["status"] == "started" for item in session["followups"].values()):
+            raise ValueError("an earlier follow-up is unresolved")
         statuses = {"tool_started": "started", "tool_finished": "finished", "tool_failed": "failed"}
         history = [f"{event['source']}:{statuses[event['type']]}" for event in events
                    if event.get("type") in statuses]
@@ -43,7 +46,7 @@ def run_followup(
             history=history, count_tokens=lambda text: len(text.encode("utf-8")),
             limit=LAB_CONTEXT_LIMIT, output_reserve=OUTPUT_RESERVE, margin=CONTEXT_MARGIN,
         )
-        record("followup_started")
+        record("followup_started", parent_version=previous.version)
         started = True
 
         class FollowupAdapter:
@@ -138,6 +141,14 @@ def run_investigation(
             raise ValueError("tool evidence snapshot is incomplete")
         ordered = [by_id[item.id] for item in incident.evidence]
         prepared = incident.model_copy(update={"evidence": ordered})
-        return investigate(prepared, provider).model_copy(update={"runbook": runbook, "session_id": session_id})
+        report = investigate(prepared, provider).model_copy(update={"runbook": runbook, "session_id": session_id})
+        if session_path is not None:
+            append_event(session_path, {
+                "type": "initial_report", "schema_version": 1,
+                "session_id": session_id, "incident_id": incident.id,
+                "at": datetime.now(timezone.utc).isoformat(), "actor": "harness",
+                "report": report.model_dump(mode="json"),
+            })
+        return report
     except Exception as error:
         return partial_report(incident, error).model_copy(update={"runbook": runbook, "session_id": session_id})

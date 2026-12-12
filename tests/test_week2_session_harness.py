@@ -12,7 +12,7 @@ def test_harness_records_read_attempts(tmp_path):
     path = tmp_path / "session.jsonl"
 
     report = harness.run_investigation(incident, MockProvider(), session_path=path)
-    events = [event for event in read_events(path) if event["type"] != "runbook_selected"]
+    events = [event for event in read_events(path) if event["type"].startswith("tool_")]
 
     assert isinstance(report, Report)
     assert [(event["type"], event["source"]) for event in events] == [
@@ -90,6 +90,24 @@ def test_event_write_failure_stops_investigation(tmp_path, monkeypatch):
     assert report.diagnosis is None
 
 
+def test_initial_report_write_failure_returns_partial(tmp_path, monkeypatch):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    original_append = harness.append_event
+
+    def fail_report_write(path, event):
+        if event["type"] == "initial_report":
+            raise OSError("disk unavailable")
+        return original_append(path, event)
+
+    monkeypatch.setattr(harness, "append_event", fail_report_write)
+    report = harness.run_investigation(incident, MockProvider(), session_path=path)
+
+    assert isinstance(report, PartialReport)
+    assert report.diagnosis is None
+    assert not replay_session(read_events(path))["reports"]
+
+
 def test_compaction_preserves_unknown_and_evidence_references(tmp_path):
     incident, _ = load_scenario("UPI-001")
     path = tmp_path / "session.jsonl"
@@ -109,7 +127,7 @@ def test_compaction_rejects_missing_evidence(tmp_path):
     report = harness.run_investigation(incident, MockProvider(), session_path=path)
     events = [event for event in read_events(path) if event.get("source") != "switch"]
 
-    with pytest.raises(ValueError, match="missing from session"):
+    with pytest.raises(ValueError, match="missing evidence"):
         compact_session(events, report)
 
 

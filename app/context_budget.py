@@ -53,6 +53,8 @@ def build_followup_context(
         raise ValueError("incident does not match session and report")
     if report.session_id != session["session_id"]:
         raise ValueError("report does not belong to session")
+    if not session["reports"] or report.version != max(session["reports"]):
+        raise ValueError("stale or unrecorded report version")
     if report.transaction_states != {incident.transaction_id: report.diagnosis.state}:
         raise ValueError("report transaction state does not match diagnosis")
     report_runbook = report.runbook.model_dump(mode="json") if report.runbook else None

@@ -7,7 +7,7 @@ from app.domain import PartialReport, Report, TransactionState
 from app.harness import run_followup, run_investigation
 from app.providers import GeminiProvider, LAB_CONTEXT_LIMIT, OUTPUT_RESERVE, CONTEXT_MARGIN, MockProvider
 from app.scenarios import load_scenario
-from app.session_log import read_events, replay_session
+from app.session_log import compact_session, read_events, replay_session
 
 
 def test_mandatory_content_and_output_fit_at_limit():
@@ -135,6 +135,91 @@ def test_followup_rejects_changed_evidence_and_invalid_count(tmp_path):
         build_followup_context(incident, wrong_runbook, read_events(path), count_tokens=len, **common)
     with pytest.raises(ContextCountFailed, match="invalid count"):
         build_followup_context(incident, report, read_events(path), count_tokens=lambda _: None, **common)
+
+
+def test_unrecorded_success_report_cannot_be_compacted(tmp_path, monkeypatch):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    original = run_investigation(incident, MockProvider(), session_path=path)
+    forged = original.model_copy(update={
+        "diagnosis": original.diagnosis.model_copy(update={"state": TransactionState.SUCCESS}),
+        "transaction_states": {incident.transaction_id: TransactionState.SUCCESS},
+    })
+    forged = Report.model_validate(forged.model_dump(mode="json"))
+    events = list(read_events(path))
+
+    with pytest.raises(ValueError):
+        compact_session(events, forged)
+    with pytest.raises(ValueError):
+        build_followup_context(
+            incident, forged, events, instructions="Keep evidence", history=[], count_tokens=len,
+            limit=10000, output_reserve=20, margin=10,
+        )
+    tampered = [
+        {**event, "report": forged.model_dump(mode="json")} if event["type"] == "initial_report" else event
+        for event in events
+    ]
+    with pytest.raises(ValueError, match="success lacks authoritative evidence"):
+        compact_session(tampered, forged)
+    with pytest.raises(ValueError, match="recorded report"):
+        compact_session([event for event in events if event["type"] != "initial_report"], original)
+    calls = []
+    monkeypatch.setattr(MockProvider, "generate_followup", lambda *args: calls.append("provider"))
+    result = run_followup(incident, forged, path)
+    assert isinstance(result, PartialReport) and result.diagnosis is None
+    assert calls == []
+    assert not replay_session(read_events(path))["followups"]
+
+
+def test_followup_rejects_stale_prior_report(tmp_path, monkeypatch):
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    original = run_investigation(incident, MockProvider(), session_path=path)
+    first = run_followup(incident, original, path)
+    assert isinstance(first, Report) and first.version == 2
+
+    calls = []
+    original_generate = MockProvider.generate_followup
+
+    def record_call(self, item, context):
+        calls.append("provider")
+        return original_generate(self, item, context)
+
+    monkeypatch.setattr(MockProvider, "generate_followup", record_call)
+    second = run_followup(incident, original, path)
+    assert isinstance(second, PartialReport)
+    assert second.diagnosis is None
+    assert calls == []
+    assert len(replay_session(read_events(path))["followups"]) == 1
+
+    events = list(read_events(path))
+    stale_start = next(event for event in events if event["type"] == "followup_started")
+    with pytest.raises(ValueError, match="stale or unresolved"):
+        replay_session(events + [{**stale_start, "followup_id": "duplicate-parent"}])
+
+    third = run_followup(incident, first, path)
+    assert isinstance(third, Report) and third.version == 3
+    assert calls == ["provider"]
+
+
+def test_unfinished_followup_blocks_another_attempt(tmp_path, monkeypatch):
+    from app.session_log import append_event
+
+    incident, _ = load_scenario("UPI-001")
+    path = tmp_path / "session.jsonl"
+    original = run_investigation(incident, MockProvider(), session_path=path)
+    append_event(path, {
+        "type": "followup_started", "session_id": original.session_id,
+        "incident_id": incident.id, "followup_id": "unfinished", "parent_version": 1,
+    })
+    calls = []
+    monkeypatch.setattr(MockProvider, "generate_followup", lambda *args: calls.append("provider"))
+
+    result = run_followup(incident, original, path)
+
+    assert isinstance(result, PartialReport)
+    assert calls == []
+    assert replay_session(read_events(path))["followups"]["unfinished"]["status"] == "started"
 
 
 @pytest.mark.parametrize("failure", [None, "count_error", "over_budget", "unsupported_success", "unsupported_cbs"])

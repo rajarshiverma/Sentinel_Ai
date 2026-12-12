@@ -82,6 +82,31 @@ class Diagnosis(StrictModel):
     next_step: str
 
 
+def validate_diagnosis_evidence(diagnosis: Diagnosis, evidence: list[Evidence]) -> None:
+    """Check the diagnosis against the available synthetic evidence."""
+    known_ids = {item.id for item in evidence}
+    if not diagnosis.evidence_ids or not set(diagnosis.evidence_ids) <= known_ids:
+        raise ValueError("diagnosis cites missing evidence")
+    if diagnosis.next_step not in NEXT_STEPS:
+        raise ValueError("unapproved next step")
+    if diagnosis.cause not in CAUSE_LABELS:
+        raise ValueError("unrecognized cause label")
+    cited = [item for item in evidence if item.id in diagnosis.evidence_ids]
+    if diagnosis.cause == "cbs_outage" and not any("cbs unavailable" in item.detail.lower() for item in cited):
+        raise ValueError("CBS outage lacks supporting evidence")
+    all_text = " ".join(item.detail.lower() for item in evidence)
+    switch_text = " ".join(item.detail.lower() for item in cited if item.source == "switch")
+    ledger_text = " ".join(item.detail.lower() for item in cited if item.source == "ledger")
+    if diagnosis.state == TransactionState.SUCCESS and "beneficiary credit confirmed" not in switch_text:
+        raise ValueError("success lacks authoritative evidence")
+    if diagnosis.state == TransactionState.REVERSED and "reversal confirmed" not in ledger_text:
+        raise ValueError("reversal lacks authoritative evidence")
+    if "switch timeout" in all_text and not any(
+        ("beneficiary credit confirmed" in switch_text, "reversal confirmed" in ledger_text)
+    ) and diagnosis.state != TransactionState.UNKNOWN:
+        raise ValueError("timeout outcome must remain unknown")
+
+
 class SourceTime(StrictModel):
     at: datetime
     source: str

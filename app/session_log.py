@@ -4,7 +4,7 @@ import json
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from app.domain import Evidence, Report, RunbookSelection
+from app.domain import Evidence, Report, RunbookSelection, validate_diagnosis_evidence
 
 
 def append_event(path: Path, event: dict[str, object]) -> None:
@@ -49,12 +49,30 @@ def replay_tool_result(events: Iterable[dict[str, object]], attempt_id: str) -> 
     return [Evidence.model_validate(record) for record in records]
 
 
+def _validate_recorded_report(report: Report, session_id: str, incident_id: str, runbook, attempts: dict) -> None:
+    if report.session_id != session_id or report.incident_id != incident_id:
+        raise ValueError("recorded report does not match session")
+    expected_runbook = report.runbook.model_dump(mode="json") if report.runbook else None
+    if expected_runbook != runbook:
+        raise ValueError("recorded report runbook does not match session")
+    if len(report.transaction_states) != 1 or next(iter(report.transaction_states.values())) != report.diagnosis.state:
+        raise ValueError("recorded report transaction state does not match diagnosis")
+    evidence = []
+    for attempt in attempts.values():
+        if attempt["status"] == "finished":
+            evidence.extend(Evidence.model_validate(item) for item in attempt["records"])
+    if len({item.id for item in evidence}) != len(evidence):
+        raise ValueError("duplicate recorded evidence")
+    validate_diagnosis_evidence(report.diagnosis, evidence)
+
+
 def replay_session(events: Iterable[dict[str, object]]) -> dict[str, object]:
     """Reconstruct recorded attempts without rerunning tools or the provider."""
     session_id = incident_id = None
     runbook = None
     attempts = {}
     followups = {}
+    reports = {}
     for event in events:
         current_session = event.get("session_id")
         current_incident = event.get("incident_id")
@@ -71,21 +89,39 @@ def replay_session(events: Iterable[dict[str, object]]) -> dict[str, object]:
                 raise ValueError("invalid runbook selection order")
             runbook = RunbookSelection.model_validate(event.get("runbook")).model_dump(mode="json")
             continue
+        if kind == "initial_report":
+            if reports or followups or not attempts or any(item["status"] != "finished" for item in attempts.values()):
+                raise ValueError("invalid initial report order")
+            result = Report.model_validate(event.get("report"))
+            if result.version != 1 or result.report_type != "initial_summary":
+                raise ValueError("invalid initial report version")
+            _validate_recorded_report(result, session_id, incident_id, runbook, attempts)
+            reports[result.version] = result.model_dump(mode="json")
+            continue
         if kind in {"followup_started", "followup_finished", "followup_failed"}:
+            if not reports:
+                raise ValueError("follow-up has no recorded initial report")
             followup_id = event.get("followup_id")
             if not isinstance(followup_id, str) or not followup_id:
                 raise ValueError("invalid follow-up ID")
             if kind == "followup_started" and followup_id not in followups:
-                followups[followup_id] = {"status": "started"}
+                parent_version = event.get("parent_version")
+                if (type(parent_version) is not int or parent_version != max(reports)
+                        or any(item["status"] == "started" for item in followups.values())):
+                    raise ValueError("stale or unresolved follow-up parent")
+                followups[followup_id] = {"status": "started", "parent_version": parent_version}
             elif followup_id in followups and followups[followup_id]["status"] == "started":
                 if kind == "followup_finished":
                     result = Report.model_validate(event.get("report"))
-                    if result.incident_id != incident_id or result.session_id != session_id:
-                        raise ValueError("follow-up report does not match session")
-                    followups[followup_id] = {"status": "finished", "report": result.model_dump(mode="json")}
+                    _validate_recorded_report(result, session_id, incident_id, runbook, attempts)
+                    if (result.version != followups[followup_id]["parent_version"] + 1
+                            or result.report_type != "operational_update" or result.version in reports):
+                        raise ValueError("invalid follow-up report version")
+                    reports[result.version] = result.model_dump(mode="json")
+                    followups[followup_id].update(status="finished", report=result.model_dump(mode="json"))
                 elif kind == "followup_failed":
-                    followups[followup_id] = {"status": "failed", "failure_kind": event.get("failure_kind"),
-                                              "failure_stage": event.get("failure_stage")}
+                    followups[followup_id].update(status="failed", failure_kind=event.get("failure_kind"),
+                                                  failure_stage=event.get("failure_stage"))
                 else:
                     raise ValueError("invalid follow-up event order")
             else:
@@ -115,12 +151,16 @@ def replay_session(events: Iterable[dict[str, object]]) -> dict[str, object]:
     if session_id is None:
         raise ValueError("session contains no events")
     return {"session_id": session_id, "incident_id": incident_id, "runbook": runbook,
-            "attempts": attempts, "followups": followups}
+            "attempts": attempts, "followups": followups, "reports": reports}
 
 
 def compact_session(events: Iterable[dict[str, object]], report: Report) -> dict[str, object]:
     """Build a reference summary from a completed report and its recorded evidence."""
     recorded = list(events)
+    session = replay_session(recorded)
+    recorded_report = session["reports"].get(report.version)
+    if recorded_report is None or report.model_dump(mode="json") != recorded_report:
+        raise ValueError("report does not match a recorded report")
     evidence = {}
     for event in recorded:
         if event.get("type") != "tool_finished":
